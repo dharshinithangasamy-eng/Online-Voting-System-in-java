@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Online Voting System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:wght@600;700&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f3ea;--panel:#efe9da;--card:#f8f5ec;--ink:#1b1f2b;--muted:#5d5a52;--line:#d9d2bf;--navy:#1f2a44;--navy-ink:#fff;--gold:#a8842c;--red:#7a1f1f;--ok:#2f6b3f;--bad:#9b2222;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161d;--panel:#1b1e28;--card:#222634;--ink:#ece8dc;--muted:#a7a395;--line:#343949;--navy:#c9d3f2;--navy-ink:#14182a;--gold:#d3b15a;--red:#e58a8a;--ok:#7fd196;--bad:#ff9a9a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14161d;--panel:#1b1e28;--card:#222634;--ink:#ece8dc;--muted:#a7a395;--line:#343949;--navy:#c9d3f2;--navy-ink:#14182a;--gold:#d3b15a;--red:#e58a8a;--ok:#7fd196;--bad:#ff9a9a;color-scheme:dark}
+*,*:before,*:after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 16px 56px}
+header{display:flex;gap:16px;align-items:center;padding-bottom:20px;border-bottom:3px double var(--line);margin-bottom:28px}
+header svg{flex:none;width:64px;height:64px}
+h1{font:700 32px/1.15 "Source Serif 4",Georgia,serif;margin:0}
+h2{font:600 24px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 6px}
+.sub{color:var(--muted);margin:4px 0 0}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px}
+.tab{background:var(--card);border:1px solid var(--line);color:var(--muted);padding:14px 6px;font:600 16px "IBM Plex Sans",sans-serif;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--navy);color:var(--navy-ink);border-color:var(--navy)}
+.panel{background:var(--panel);border:1px solid var(--line);padding:32px}
+label{display:block;font-weight:600;margin:14px 0 4px;font-size:15px}
+input{width:100%;padding:12px;font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{background:var(--navy);color:var(--navy-ink);border:0;padding:12px 22px;font:600 16px "IBM Plex Sans",sans-serif;cursor:pointer;margin-top:18px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.cand{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);padding:18px 20px;margin-top:14px}
+.cand b{font-size:19px;display:block}.cand span{color:var(--muted)}
+.cand .btn{margin:0}
+.msg{border-left:4px solid var(--gold);background:var(--card);padding:10px 14px;margin-top:18px}
+.msg.ok{border-color:var(--ok)}.msg.err{border-color:var(--bad)}
+.res{display:flex;justify-content:space-between;margin-top:18px}
+.bar{height:14px;background:var(--card);border:1px solid var(--line);margin-top:6px}
+.bar i{display:block;height:100%;background:var(--navy)}
+.hint{color:var(--muted);font-size:14px;margin-top:10px}
+@media(max-width:560px){.tabs{grid-template-columns:repeat(2,1fr)}.panel{padding:20px}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="none" stroke="#a8842c" stroke-width="2.5"/><circle cx="32" cy="32" r="24" fill="none" stroke="#1f2a44" stroke-width="1.5"/><path d="M32 14l5.4 11.8 12.8 1.4-9.6 8.6 2.7 12.6L32 41.5l-11.3 6.9 2.7-12.6-9.6-8.6 12.8-1.4z" fill="none" stroke="#7a1f1f" stroke-width="1.6"/></svg>
+  <div><h1>Online Voting System</h1><p class="sub">Digital election portal — register, authenticate, and cast your vote</p></div>
+</header>
+<nav class="tabs" role="tablist">
+  <button class="tab" data-t="register">Register</button>
+  <button class="tab" data-t="vote">Login &amp; Vote</button>
+  <button class="tab" data-t="verify">Verify</button>
+  <button class="tab" data-t="results">Results</button>
+</nav>
+<section class="panel" id="view"></section>
+</main>
+<script>
+const CANDS=[{id:1,name:"A. Kumar",party:"Progress Alliance"},{id:2,name:"S. Devi",party:"Unity Forum"},{id:3,name:"R. Bala",party:"People’s Front"}];
+const KEY="ovs-portal-v1";
+let mem=null;
+function load(){try{const s=localStorage.getItem(KEY);if(s)return JSON.parse(s)}catch(e){}return mem||{voters:{},votes:{1:0,2:0,3:0}}}
+let S=load();
+function save(){mem=S;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let tab="vote",step=1,pending=null,otp=null,session=null,msg=null;
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=(t,m)=>{msg={t,m}};
+const note=()=>msg?`<div class="msg ${msg.t}" role="status">${esc(msg.m)}</div>`:"";
+async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const total=()=>Object.values(S.votes).reduce((a,b)=>a+b,0);
+
+function views(){
+  if(tab==="register")return `<h2>Voter registration</h2><p class="sub">Create your voter account.</p>
+    <label for="rid">Voter ID</label><input id="rid" placeholder="e.g. V1001" autocomplete="off">
+    <label for="rn">Full name</label><input id="rn" autocomplete="name">
+    <label for="rp">Password (min 6 characters)</label><input id="rp" type="password" autocomplete="new-password">
+    <button class="btn" id="reg">Register</button>${note()}`;
+  if(tab==="verify")return `<h2>Verify your vote</h2><p class="sub">Check whether your vote has been recorded.</p>
+    <label for="vid">Voter ID</label><input id="vid" autocomplete="off">
+    <button class="btn" id="ver">Verify</button>${note()}`;
+  if(tab==="results"){
+    const T=total(),top=Math.max(...Object.values(S.votes));
+    const rows=CANDS.map(c=>{const n=S.votes[c.id],p=T?Math.round(n/T*100):0;return `<div class="res"><span>${esc(c.name)} <span class="sub">(${esc(c.party)})</span></span><b>${n} (${p}%)</b></div><div class="bar"><i style="width:${p}%"></i></div>`}).join("");
+    const w=CANDS.filter(c=>S.votes[c.id]===top);
+    return `<h2>Election results</h2><p class="sub">Total votes cast: ${T}</p>${rows}${T?`<div class="msg ok">${w.length===1?"Leading: "+esc(w[0].name):"Tie between "+w.map(c=>esc(c.name)).join(", ")}</div>`:`<div class="msg">No votes have been cast yet.</div>`}`;
+  }
+  // login & vote
+  if(session){
+    const me=S.voters[session];
+    if(me.voted)return `<h2>Thank you, ${esc(me.name)}</h2><div class="msg ok">Your vote has been recorded.</div><button class="btn" id="out">Sign out</button>`;
+    return `<h2>Cast your vote</h2><p class="sub">Select one candidate. You may vote only once.</p>${note()}`+
+      CANDS.map(c=>`<div class="cand"><div><b>${esc(c.name)}</b><span>${esc(c.party)}</span></div><button class="btn" data-v="${c.id}">Vote</button></div>`).join("")+`<button class="btn" id="out" style="background:none;color:var(--muted);border:1px solid var(--line)">Sign out</button>`;
+  }
+  if(step===2)return `<h2>Enter OTP</h2><p class="sub">A 6-digit code was sent to your registered device.</p>
+    <div class="msg">Demo OTP: <b>${otp}</b></div>
+    <label for="otp">One-time password</label><input id="otp" inputmode="numeric" autocomplete="one-time-code">
+    <button class="btn" id="vo">Verify &amp; continue</button>${note()}`;
+  return `<h2>Voter login</h2><p class="sub">Sign in with your Voter ID and password.</p>
+    <label for="lid">Voter ID</label><input id="lid" autocomplete="off">
+    <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password">
+    <button class="btn" id="li">Continue</button>${note()}`;
+}
+
+function render(){
+  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
+  $("#view").innerHTML=views();msg=null;bind();
+}
+function bind(){
+  const on=(id,f)=>{const e=document.getElementById(id);if(e)e.onclick=f};
+  on("reg",async()=>{
+    const id=$("#rid").value.trim().toUpperCase(),n=$("#rn").value.trim(),p=$("#rp").value;
+    if(!/^[A-Z0-9]{4,10}$/.test(id))say("err","Voter ID must be 4 to 10 letters or digits.");
+    else if(!n)say("err","Enter your full name.");
+    else if(p.length<6)say("err","Password must be at least 6 characters.");
+    else if(S.voters[id])say("err","This Voter ID is already registered.");
+    else{S.voters[id]={name:n,hash:await sha(p),voted:false};save();say("ok","Registration successful. You can now log in.")}
+    render();
+  });
+  on("li",async()=>{
+    const id=$("#lid").value.trim().toUpperCase(),p=$("#lp").value,v=S.voters[id];
+    if(!v||v.hash!==await sha(p)){say("err","Invalid Voter ID or password.");return render()}
+    pending=id;otp=String(100000+Math.floor(Math.random()*900000));step=2;render();
+  });
+  on("vo",()=>{
+    if($("#otp").value.trim()===otp){session=pending;step=1;otp=null}else say("err","Wrong OTP. Try again.");
+    render();
+  });
+  document.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{
+    const c=CANDS.find(x=>x.id===+b.dataset.v);
+    if(!confirm(`Cast your vote for ${c.name}? You cannot change it.`))return;
+    if(S.voters[session].voted)return;
+    S.votes[c.id]++;S.voters[session].voted=true;save();render();
+  });
+  on("out",()=>{session=null;pending=null;step=1;render()});
+  on("ver",()=>{
+    const id=$("#vid").value.trim().toUpperCase(),v=S.voters[id];
+    if(!v)say("err","Voter ID not found.");
+    else say("ok",`${v.name}: ${v.voted?"your vote is recorded.":"you have not voted yet."}`);
+    render();
+  });
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+render();
+</script>
+</body>
+</html>
